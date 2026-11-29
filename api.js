@@ -68,6 +68,7 @@ async function renderUsers() {
           ${u.status==='pending_validation'&&canAct?`<button onclick="validateUser('${u.id}')" class="px-2.5 py-1 rounded-lg bg-green-500/20 text-green-400 text-xs hover:bg-green-500/30 flex items-center gap-1"><i class="fas fa-check"></i>Valider</button>`:''}
           ${u.status==='active'&&canAct?`<button onclick="changeUserStatus('${u.id}','suspended')" class="px-2.5 py-1 rounded-lg bg-orange-500/20 text-orange-400 text-xs hover:bg-orange-500/30 flex items-center gap-1"><i class="fas fa-ban"></i>Suspendre</button>`:''}
           ${u.status==='suspended'&&canAct?`<button onclick="changeUserStatus('${u.id}','active')" class="px-2.5 py-1 rounded-lg bg-green-500/20 text-green-400 text-xs hover:bg-green-500/30 flex items-center gap-1"><i class="fas fa-check-circle"></i>Reactiver</button>`:''}
+          ${canAct?`<button onclick="openEditUserModal('${u.id}')" class="p-1.5 rounded-lg hover:bg-blue-500/20 text-blue-400 transition-all" title="Modifier"><i class="fas fa-pen text-sm"></i></button>`:''}
           ${canAct?`<button onclick="resetUserPassword('${u.email}')" class="p-1.5 rounded-lg hover:bg-yellow-500/20 text-yellow-400 transition-all" title="Reset mdp"><i class="fas fa-key text-sm"></i></button>`:''}
           ${canAct?`<button onclick="deleteUser('${u.id}')" class="p-1.5 rounded-lg hover:bg-red-500/20 text-red-400 transition-all" title="Supprimer"><i class="fas fa-trash text-sm"></i></button>`:''}
         </div>
@@ -407,7 +408,7 @@ function requestAccountDeletion() {
 }
 
 function copySqlSchema() { const s=document.getElementById('sqlSchemaBlock')?.textContent; if(s) _copyTxt(s); }
-function openDangerModal() { showToast('Fonctionnalité en développement','info'); }
+// openDangerModal : implémentation réelle dans missing-functions.js
 function closeNotifPanel() { const p=document.getElementById('notifPanel'); if(p) p.classList.add('hidden'); }
 function toggleNotifications() { const p=document.getElementById('notifPanel'); if(p) p.classList.toggle('hidden'); }
 function markAllNotifRead() { showToast('Notifications lues','success'); ['notifBadge','notifCountBadge'].forEach(id=>{document.getElementById(id)?.classList.add('hidden');}); }
@@ -737,7 +738,7 @@ async function addWebhook() {
   if(!url){showToast('URL requise','warning');return;} if(!/^https?:\/\/.+/.test(url)){showToast('URL invalide','warning');return;}
   const webhook={id:generateId(),url,event,active:true,company_id:G.currentUser.companyId,created_at:new Date().toISOString()};
   try { await G.supabase.from('webhooks').insert(webhook).catch(()=>{}); } catch(_) {}
-  _webhooks.push(webhook); document.getElementById('webhookUrl').value='';
+  _webhooks.push(webhook); { const _w=document.getElementById('webhookUrl'); if(_w) _w.value=''; }
   showToast(`Webhook "${event}" ajouté`,'success'); listWebhooks();
 }
 
@@ -2238,7 +2239,7 @@ async function confirmCreateNewVersion(docId) {
     doc.version = newVersion; doc.updated_at = new Date().toISOString();
     await addAuditLog('version_create', 'document', docId, `v${newVersion} créée${note ? ' : ' + note : ''}${file ? ' — nouveau fichier' : ''}`);
     showToast(`✅ Version v${newVersion} créée`, 'success');
-    window._pendingVersionFile = null;
+    if (typeof null !== 'undefined') window._pendingVersionFile = null;
     document.getElementById('createVersionModal')?.classList.add('hidden');
     document.getElementById('versionHistoryModal')?.classList.add('hidden');
     renderVersioning();
@@ -2283,39 +2284,152 @@ function handleNewVersionFile(input, docId) {
   if (!file) return;
   const label = document.getElementById('newVersionFileName');
   if (label) { label.textContent = `✅ ${file.name} (${formatBytes(file.size)})`; label.classList.remove('hidden'); }
-  window._pendingVersionFile = file;
+  if (typeof file !== 'undefined') window._pendingVersionFile = file;
 }
 
 // ═══════════════════════════════════════════════════════════════════════
 // EXPOSITIONS GLOBALES
 // ═══════════════════════════════════════════════════════════════════════
 
-Object.assign(window, {
-  renderUsers, searchUsers, filterUsersByRole, filterUsersByStatus, changeUserStatus,
-  validateUser, deleteUser, addUser, openCreateUserModal, closeAddUserModal,
-  resetUserPassword, openResetModal, closeResetModal, sendResetEmail, updatePendingUsersCount,
-  renderPendingUsers, refreshPendingUsers, approveAllPending, rejectAllPending,
-  renderTags, createTag, deleteTag, filterByTag, clearTagFilter, startEditTag, confirmEditTag, cancelEditTag,
-  renderSettings, saveProfile, toggleSetting, changePassword, updateCompanySettings,
-  exportUserData, requestAccountDeletion, copySqlSchema, openDangerModal,
-  closeNotifPanel, toggleNotifications, markAllNotifRead,
-  renderSecurity, switchSecurityTab, renderAuditLog, loadDeletedDocs,
-  restoreDocument, permanentDeleteDocument, scanAllDocuments,
-  exportAuditLog, exportAllData, exportDocumentsCsv, auditPrevPage, auditNextPage,
-  renderApiKeys, generateApiKey, generateApiKeyV6, revokeApiKey, copyApiKey, _confirmGenerateApiKey,
-  renderIntegrations, connectIntegration, disconnectIntegration, showIntegrationInfo,
-  addWebhook, listWebhooks, testWebhook, removeWebhook,
-  renderAuditV6, setAuditFilter, filterAuditLogs, clearAuditFilters, prevAuditPage, nextAuditPage,
-  renderAnalytics, exportAnalytics, refreshAnalytics,
-  renderFolders, renderFolderContents, renderFolderTree, openFolder, openFolderModal, closeFolderModal, createFolder, deleteFolder, moveDocument,
-  renderSignatures, openSignModal, closeSignModal, clearSignature, submitSignature, viewSignature, openRequestSignatureModal, closeRequestSignatureModal, requestSignature,
-  renderAI, analyzeDocument, analyzeAllDocuments, askAI,
-  renderAutomation, openWfRuleModal, closeWfRuleModal, createWfRule, quickCreateRule, toggleRule, deleteRule,
-  renderBackups, createBackup, restoreBackup, deleteBackup, toggleAutoBackup, saveBackupSettings,
-  renderBilling, selectPlan, simulateUpgrade, renderBillingV6,
-  renderSysLogs, filterLogs, clearSysLogs, exportSysLogs, searchSysLogs, sysLogsPrevPage, sysLogsNextPage, toggleSysLogsAutoRefresh,
-  renderRBAC, renderRBACV7, openRoleModal, closeRoleModal, saveRole, updateUserRole, createRoleV7,
-  renderVersioning, showVersionHistory, createNewVersion, restoreVersion, confirmCreateNewVersion, handleNewVersionFile, filterVersionDocs, compareVersions,
-  renderAdvancedSearch, runAdvSearch, clearAdvSearch, exportSearchResults,
-  runFTSearch, renderSearchV7
-});
+if (typeof renderUsers !== 'undefined') window.renderUsers = renderUsers;
+if (typeof searchUsers !== 'undefined') window.searchUsers = searchUsers;
+if (typeof filterUsersByRole !== 'undefined') window.filterUsersByRole = filterUsersByRole;
+if (typeof filterUsersByStatus !== 'undefined') window.filterUsersByStatus = filterUsersByStatus;
+if (typeof changeUserStatus !== 'undefined') window.changeUserStatus = changeUserStatus;
+if (typeof validateUser !== 'undefined') window.validateUser = validateUser;
+if (typeof deleteUser !== 'undefined') window.deleteUser = deleteUser;
+if (typeof addUser !== 'undefined') window.addUser = addUser;
+if (typeof openCreateUserModal !== 'undefined') window.openCreateUserModal = openCreateUserModal;
+if (typeof closeAddUserModal !== 'undefined') window.closeAddUserModal = closeAddUserModal;
+if (typeof resetUserPassword !== 'undefined') window.resetUserPassword = resetUserPassword;
+if (typeof openResetModal !== 'undefined') window.openResetModal = openResetModal;
+if (typeof closeResetModal !== 'undefined') window.closeResetModal = closeResetModal;
+if (typeof sendResetEmail !== 'undefined') window.sendResetEmail = sendResetEmail;
+if (typeof updatePendingUsersCount !== 'undefined') window.updatePendingUsersCount = updatePendingUsersCount;
+if (typeof renderPendingUsers !== 'undefined') window.renderPendingUsers = renderPendingUsers;
+if (typeof refreshPendingUsers !== 'undefined') window.refreshPendingUsers = refreshPendingUsers;
+if (typeof approveAllPending !== 'undefined') window.approveAllPending = approveAllPending;
+if (typeof rejectAllPending !== 'undefined') window.rejectAllPending = rejectAllPending;
+if (typeof renderTags !== 'undefined') window.renderTags = renderTags;
+if (typeof createTag !== 'undefined') window.createTag = createTag;
+if (typeof deleteTag !== 'undefined') window.deleteTag = deleteTag;
+if (typeof filterByTag !== 'undefined') window.filterByTag = filterByTag;
+if (typeof clearTagFilter !== 'undefined') window.clearTagFilter = clearTagFilter;
+if (typeof startEditTag !== 'undefined') window.startEditTag = startEditTag;
+if (typeof confirmEditTag !== 'undefined') window.confirmEditTag = confirmEditTag;
+if (typeof cancelEditTag !== 'undefined') window.cancelEditTag = cancelEditTag;
+if (typeof renderSettings !== 'undefined') window.renderSettings = renderSettings;
+if (typeof saveProfile !== 'undefined') window.saveProfile = saveProfile;
+if (typeof toggleSetting !== 'undefined') window.toggleSetting = toggleSetting;
+if (typeof changePassword !== 'undefined') window.changePassword = changePassword;
+if (typeof updateCompanySettings !== 'undefined') window.updateCompanySettings = updateCompanySettings;
+if (typeof exportUserData !== 'undefined') window.exportUserData = exportUserData;
+if (typeof requestAccountDeletion !== 'undefined') window.requestAccountDeletion = requestAccountDeletion;
+if (typeof copySqlSchema !== 'undefined') window.copySqlSchema = copySqlSchema;
+if (typeof openDangerModal !== 'undefined') window.openDangerModal = openDangerModal;
+if (typeof closeNotifPanel !== 'undefined') window.closeNotifPanel = closeNotifPanel;
+if (typeof toggleNotifications !== 'undefined') window.toggleNotifications = toggleNotifications;
+if (typeof markAllNotifRead !== 'undefined') window.markAllNotifRead = markAllNotifRead;
+if (typeof renderSecurity !== 'undefined') window.renderSecurity = renderSecurity;
+if (typeof switchSecurityTab !== 'undefined') window.switchSecurityTab = switchSecurityTab;
+if (typeof renderAuditLog !== 'undefined') window.renderAuditLog = renderAuditLog;
+if (typeof loadDeletedDocs !== 'undefined') window.loadDeletedDocs = loadDeletedDocs;
+if (typeof restoreDocument !== 'undefined') window.restoreDocument = restoreDocument;
+if (typeof permanentDeleteDocument !== 'undefined') window.permanentDeleteDocument = permanentDeleteDocument;
+if (typeof scanAllDocuments !== 'undefined') window.scanAllDocuments = scanAllDocuments;
+if (typeof exportAuditLog !== 'undefined') window.exportAuditLog = exportAuditLog;
+if (typeof exportAllData !== 'undefined') window.exportAllData = exportAllData;
+if (typeof exportDocumentsCsv !== 'undefined') window.exportDocumentsCsv = exportDocumentsCsv;
+if (typeof auditPrevPage !== 'undefined') window.auditPrevPage = auditPrevPage;
+if (typeof auditNextPage !== 'undefined') window.auditNextPage = auditNextPage;
+if (typeof renderApiKeys !== 'undefined') window.renderApiKeys = renderApiKeys;
+if (typeof generateApiKey !== 'undefined') window.generateApiKey = generateApiKey;
+if (typeof generateApiKeyV6 !== 'undefined') window.generateApiKeyV6 = generateApiKeyV6;
+if (typeof revokeApiKey !== 'undefined') window.revokeApiKey = revokeApiKey;
+if (typeof copyApiKey !== 'undefined') window.copyApiKey = copyApiKey;
+if (typeof _confirmGenerateApiKey !== 'undefined') window._confirmGenerateApiKey = _confirmGenerateApiKey;
+if (typeof renderIntegrations !== 'undefined') window.renderIntegrations = renderIntegrations;
+if (typeof connectIntegration !== 'undefined') window.connectIntegration = connectIntegration;
+if (typeof disconnectIntegration !== 'undefined') window.disconnectIntegration = disconnectIntegration;
+if (typeof showIntegrationInfo !== 'undefined') window.showIntegrationInfo = showIntegrationInfo;
+if (typeof addWebhook !== 'undefined') window.addWebhook = addWebhook;
+if (typeof listWebhooks !== 'undefined') window.listWebhooks = listWebhooks;
+if (typeof testWebhook !== 'undefined') window.testWebhook = testWebhook;
+if (typeof removeWebhook !== 'undefined') window.removeWebhook = removeWebhook;
+if (typeof renderAuditV6 !== 'undefined') window.renderAuditV6 = renderAuditV6;
+if (typeof setAuditFilter !== 'undefined') window.setAuditFilter = setAuditFilter;
+if (typeof filterAuditLogs !== 'undefined') window.filterAuditLogs = filterAuditLogs;
+if (typeof clearAuditFilters !== 'undefined') window.clearAuditFilters = clearAuditFilters;
+if (typeof prevAuditPage !== 'undefined') window.prevAuditPage = prevAuditPage;
+if (typeof nextAuditPage !== 'undefined') window.nextAuditPage = nextAuditPage;
+if (typeof renderAnalytics !== 'undefined') window.renderAnalytics = renderAnalytics;
+if (typeof exportAnalytics !== 'undefined') window.exportAnalytics = exportAnalytics;
+if (typeof refreshAnalytics !== 'undefined') window.refreshAnalytics = refreshAnalytics;
+if (typeof renderFolders !== 'undefined') window.renderFolders = renderFolders;
+if (typeof renderFolderContents !== 'undefined') window.renderFolderContents = renderFolderContents;
+if (typeof renderFolderTree !== 'undefined') window.renderFolderTree = renderFolderTree;
+if (typeof openFolder !== 'undefined') window.openFolder = openFolder;
+if (typeof openFolderModal !== 'undefined') window.openFolderModal = openFolderModal;
+if (typeof closeFolderModal !== 'undefined') window.closeFolderModal = closeFolderModal;
+if (typeof createFolder !== 'undefined') window.createFolder = createFolder;
+if (typeof deleteFolder !== 'undefined') window.deleteFolder = deleteFolder;
+if (typeof moveDocument !== 'undefined') window.moveDocument = moveDocument;
+if (typeof renderSignatures !== 'undefined') window.renderSignatures = renderSignatures;
+if (typeof openSignModal !== 'undefined') window.openSignModal = openSignModal;
+if (typeof closeSignModal !== 'undefined') window.closeSignModal = closeSignModal;
+if (typeof clearSignature !== 'undefined') window.clearSignature = clearSignature;
+if (typeof submitSignature !== 'undefined') window.submitSignature = submitSignature;
+if (typeof viewSignature !== 'undefined') window.viewSignature = viewSignature;
+if (typeof openRequestSignatureModal !== 'undefined') window.openRequestSignatureModal = openRequestSignatureModal;
+if (typeof closeRequestSignatureModal !== 'undefined') window.closeRequestSignatureModal = closeRequestSignatureModal;
+if (typeof requestSignature !== 'undefined') window.requestSignature = requestSignature;
+if (typeof renderAI !== 'undefined') window.renderAI = renderAI;
+if (typeof analyzeDocument !== 'undefined') window.analyzeDocument = analyzeDocument;
+if (typeof analyzeAllDocuments !== 'undefined') window.analyzeAllDocuments = analyzeAllDocuments;
+if (typeof askAI !== 'undefined') window.askAI = askAI;
+if (typeof renderAutomation !== 'undefined') window.renderAutomation = renderAutomation;
+if (typeof openWfRuleModal !== 'undefined') window.openWfRuleModal = openWfRuleModal;
+if (typeof closeWfRuleModal !== 'undefined') window.closeWfRuleModal = closeWfRuleModal;
+if (typeof createWfRule !== 'undefined') window.createWfRule = createWfRule;
+if (typeof quickCreateRule !== 'undefined') window.quickCreateRule = quickCreateRule;
+if (typeof toggleRule !== 'undefined') window.toggleRule = toggleRule;
+if (typeof deleteRule !== 'undefined') window.deleteRule = deleteRule;
+if (typeof renderBackups !== 'undefined') window.renderBackups = renderBackups;
+if (typeof createBackup !== 'undefined') window.createBackup = createBackup;
+if (typeof restoreBackup !== 'undefined') window.restoreBackup = restoreBackup;
+if (typeof deleteBackup !== 'undefined') window.deleteBackup = deleteBackup;
+if (typeof toggleAutoBackup !== 'undefined') window.toggleAutoBackup = toggleAutoBackup;
+if (typeof saveBackupSettings !== 'undefined') window.saveBackupSettings = saveBackupSettings;
+if (typeof renderBilling !== 'undefined') window.renderBilling = renderBilling;
+if (typeof selectPlan !== 'undefined') window.selectPlan = selectPlan;
+if (typeof simulateUpgrade !== 'undefined') window.simulateUpgrade = simulateUpgrade;
+if (typeof renderBillingV6 !== 'undefined') window.renderBillingV6 = renderBillingV6;
+if (typeof renderSysLogs !== 'undefined') window.renderSysLogs = renderSysLogs;
+if (typeof filterLogs !== 'undefined') window.filterLogs = filterLogs;
+if (typeof clearSysLogs !== 'undefined') window.clearSysLogs = clearSysLogs;
+if (typeof exportSysLogs !== 'undefined') window.exportSysLogs = exportSysLogs;
+if (typeof searchSysLogs !== 'undefined') window.searchSysLogs = searchSysLogs;
+if (typeof sysLogsPrevPage !== 'undefined') window.sysLogsPrevPage = sysLogsPrevPage;
+if (typeof sysLogsNextPage !== 'undefined') window.sysLogsNextPage = sysLogsNextPage;
+if (typeof toggleSysLogsAutoRefresh !== 'undefined') window.toggleSysLogsAutoRefresh = toggleSysLogsAutoRefresh;
+if (typeof renderRBAC !== 'undefined') window.renderRBAC = renderRBAC;
+if (typeof renderRBACV7 !== 'undefined') window.renderRBACV7 = renderRBACV7;
+if (typeof openRoleModal !== 'undefined') window.openRoleModal = openRoleModal;
+if (typeof closeRoleModal !== 'undefined') window.closeRoleModal = closeRoleModal;
+if (typeof saveRole !== 'undefined') window.saveRole = saveRole;
+if (typeof updateUserRole !== 'undefined') window.updateUserRole = updateUserRole;
+if (typeof createRoleV7 !== 'undefined') window.createRoleV7 = createRoleV7;
+if (typeof renderVersioning !== 'undefined') window.renderVersioning = renderVersioning;
+if (typeof showVersionHistory !== 'undefined') window.showVersionHistory = showVersionHistory;
+if (typeof createNewVersion !== 'undefined') window.createNewVersion = createNewVersion;
+if (typeof restoreVersion !== 'undefined') window.restoreVersion = restoreVersion;
+if (typeof confirmCreateNewVersion !== 'undefined') window.confirmCreateNewVersion = confirmCreateNewVersion;
+if (typeof handleNewVersionFile !== 'undefined') window.handleNewVersionFile = handleNewVersionFile;
+if (typeof filterVersionDocs !== 'undefined') window.filterVersionDocs = filterVersionDocs;
+if (typeof compareVersions !== 'undefined') window.compareVersions = compareVersions;
+if (typeof renderAdvancedSearch !== 'undefined') window.renderAdvancedSearch = renderAdvancedSearch;
+if (typeof runAdvSearch !== 'undefined') window.runAdvSearch = runAdvSearch;
+if (typeof clearAdvSearch !== 'undefined') window.clearAdvSearch = clearAdvSearch;
+if (typeof exportSearchResults !== 'undefined') window.exportSearchResults = exportSearchResults;
+if (typeof runFTSearch !== 'undefined') window.runFTSearch = runFTSearch;
+if (typeof renderSearchV7 !== 'undefined') window.renderSearchV7 = renderSearchV7;
