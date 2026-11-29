@@ -331,7 +331,7 @@ function updateBadges() {
 
 function updateStorageDisplay() {
   const used = G.documents.reduce((sum, d) => sum + (d.size || 0), 0);
-  const limit = CONFIG.plans[G.currentUser.plan].storage;
+  const limit = ((CONFIG.plans && CONFIG.plans[G.currentUser?.plan]) || CONFIG.plans?.free || { storage: 1073741824 }).storage;
   const percent = Math.min(100, Math.round((used / limit) * 100));
   const storagePercent = document.getElementById('storagePercent');
   const storageBar = document.getElementById('storageBar');
@@ -565,11 +565,11 @@ async function oauthLogin(provider) {
   }
 }
 
-window.handleLogin = handleLogin;
-window.handleRegister = handleRegister;
-window.handleLogout = handleLogout;
-window.switchAuthTab = switchAuthTab;
-window.togglePwdInput = togglePwdInput;
-window.demoLogin = demoLogin;
-window.oauthLogin = oauthLogin;
-window.loadAllData = loadAllData;
+if (typeof handleLogin !== 'undefined') window.handleLogin = handleLogin;
+if (typeof handleRegister !== 'undefined') window.handleRegister = handleRegister;
+if (typeof handleLogout !== 'undefined') window.handleLogout = handleLogout;
+if (typeof switchAuthTab !== 'undefined') window.switchAuthTab = switchAuthTab;
+if (typeof togglePwdInput !== 'undefined') window.togglePwdInput = togglePwdInput;
+if (typeof demoLogin !== 'undefined') window.demoLogin = demoLogin;
+if (typeof oauthLogin !== 'undefined') window.oauthLogin = oauthLogin;
+if (typeof loadAllData !== 'undefined') window.loadAllData = loadAllData;
