@@ -85,7 +85,7 @@ function closeDangerModal() {
   const input = document.getElementById('dangerConfirmInput');
   if (btn) btn.disabled = true;
   if (input) input.value = '';
-  window._dangerActionCallback = null;
+  if (typeof null !== 'undefined') window._dangerActionCallback = null;
 }
 
 function executeDangerAction() {
@@ -103,7 +103,7 @@ function executeDangerAction() {
     if (!modal) { if (typeof callback === 'function') callback(); return; }
 
     // Remplir les champs si présents
-    const labelEl   = document.getElementById('dangerActionLabel');
+    const labelEl   = document.getElementById('dangerModalMessage');
     const confirmEl = document.getElementById('dangerConfirmText');
     const input     = document.getElementById('dangerConfirmInput');
     const btn       = document.getElementById('dangerConfirmBtn');
@@ -219,7 +219,7 @@ document.addEventListener('DOMContentLoaded', function() {
   setTimeout(function() {
     // Exposer après que ui.js ait fini de charger
     if (typeof renderActivityList === 'function' && !window.renderActivityList) {
-      window.renderActivityList = renderActivityList;
+      if (typeof renderActivityList !== 'undefined') window.renderActivityList = renderActivityList;
     }
   }, 500);
 });
@@ -257,7 +257,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Exposer _updateTeamPreview au scope global (défini dans workflows.js)
   setTimeout(function () {
     if (typeof _updateTeamPreview === 'function' && !window._updateTeamPreview) {
-      window._updateTeamPreview = _updateTeamPreview;
+      if (typeof _updateTeamPreview !== 'undefined') window._updateTeamPreview = _updateTeamPreview;
     }
   }, 600);
 });
@@ -299,20 +299,83 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // Exposer tout globalement
-Object.assign(window, {
-  richCmd,
-  richAlign,
-  richInsertHeading,
-  richInsertLink,
-  richInsertCodeBlock,
-  richInsertTable,
-  richInsertMention,
-  closeDangerModal,
-  executeDangerAction,
-  closeEditUserModal,
-  closePermModal,
-  closeCollabEditor,
-  addCollaborator,
-  addWfStep,
-  submitSignatureRequest,
+if (typeof richCmd !== 'undefined') window.richCmd = richCmd;
+if (typeof richAlign !== 'undefined') window.richAlign = richAlign;
+if (typeof richInsertHeading !== 'undefined') window.richInsertHeading = richInsertHeading;
+if (typeof richInsertLink !== 'undefined') window.richInsertLink = richInsertLink;
+if (typeof richInsertCodeBlock !== 'undefined') window.richInsertCodeBlock = richInsertCodeBlock;
+if (typeof richInsertTable !== 'undefined') window.richInsertTable = richInsertTable;
+if (typeof richInsertMention !== 'undefined') window.richInsertMention = richInsertMention;
+if (typeof closeDangerModal !== 'undefined') window.closeDangerModal = closeDangerModal;
+if (typeof executeDangerAction !== 'undefined') window.executeDangerAction = executeDangerAction;
+if (typeof closeEditUserModal !== 'undefined') window.closeEditUserModal = closeEditUserModal;
+if (typeof closePermModal !== 'undefined') window.closePermModal = closePermModal;
+if (typeof closeCollabEditor !== 'undefined') window.closeCollabEditor = closeCollabEditor;
+if (typeof addCollaborator !== 'undefined') window.addCollaborator = addCollaborator;
+if (typeof addWfStep !== 'undefined') window.addWfStep = addWfStep;
+if (typeof submitSignatureRequest !== 'undefined') window.submitSignatureRequest = submitSignatureRequest;
+
+// ─── 12. MODALE DANGER : validation de la saisie (oninput du HTML) ─────
+function checkDangerConfirm() {
+  const input = document.getElementById('dangerConfirmInput');
+  const btn   = document.getElementById('dangerConfirmBtn');
+  const expected = (document.getElementById('dangerConfirmText')?.textContent || 'CONFIRMER').trim().toLowerCase();
+  if (btn && input) btn.disabled = input.value.trim().toLowerCase() !== expected;
+}
+
+// ─── 13. MODIFIER UN UTILISATEUR (modale editUserModal) ────────────────
+function openEditUserModal(userId) {
+  if (typeof canValidateUsers === 'function' && !canValidateUsers()) { showToast('Permission refusée', 'error'); return; }
+  const u = (G.users || []).find(x => x.id === userId);
+  if (!u) { showToast('Utilisateur introuvable', 'error'); return; }
+  const parts = (u.name || '').trim().split(/\s+/);
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  set('editUserId', u.id);
+  set('editUserFirst', parts.shift() || '');
+  set('editUserLast', parts.join(' '));
+  set('editUserRole', u.role || 'viewer');
+  document.getElementById('editUserModal')?.classList.remove('hidden');
+}
+
+async function saveEditUser(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (typeof canValidateUsers === 'function' && !canValidateUsers()) { showToast('Permission refusée', 'error'); return; }
+  const id    = document.getElementById('editUserId')?.value;
+  const first = document.getElementById('editUserFirst')?.value.trim() || '';
+  const last  = document.getElementById('editUserLast')?.value.trim() || '';
+  const role  = document.getElementById('editUserRole')?.value || 'viewer';
+  const name  = `${first} ${last}`.trim();
+  if (!id || !name) { showToast('Prénom et nom requis', 'warning'); return; }
+  if (id === G.currentUser?.id && role !== G.currentUser.role) {
+    showToast('Vous ne pouvez pas modifier votre propre rôle', 'warning'); return;
+  }
+  try {
+    const { error } = await G.supabase.from('profiles')
+      .update({ name, role, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    const u = (G.users || []).find(x => x.id === id);
+    if (u) { u.name = name; u.role = role; }
+    closeEditUserModal();
+    showToast('Utilisateur mis à jour', 'success');
+    if (typeof addAuditLog === 'function') await addAuditLog('user_update', 'user', id, `${name} -> ${role}`);
+    if (typeof renderUsers === 'function') renderUsers();
+  } catch (err) { showToast('Erreur : ' + err.message, 'error'); }
+}
+
+// ─── 14. ÉDITEUR COLLABORATIF TEXTE : saisie + sauvegarde auto ─────────
+let _collabAutoTimer = null;
+function onCollabEditorInput(ev) {
+  if (typeof _collabUpdateWordCount === 'function') _collabUpdateWordCount();
+  const st = document.getElementById('collabSaveStatus');
+  if (st) st.innerHTML = '<span class="text-yellow-400"><i class="fas fa-circle mr-1" style="font-size:8px"></i>Modifié</span>';
+  clearTimeout(_collabAutoTimer);
+  _collabAutoTimer = setTimeout(() => { if (typeof _saveContentNow === 'function') _saveContentNow(); }, 2500);
+}
+
+Object.assign(window, { checkDangerConfirm, openEditUserModal, saveEditUser, onCollabEditorInput });
+
+// ─── 15. URL de base de l'API : toujours celle du projet réellement utilisé ───
+document.addEventListener('DOMContentLoaded', function () {
+  const el = document.getElementById('apiBaseUrl');
+  if (el && window.CONFIG && CONFIG.supabaseUrl) el.textContent = CONFIG.supabaseUrl.replace(/\/$/, '') + '/rest/v1';
 });
