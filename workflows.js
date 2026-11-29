@@ -1097,20 +1097,54 @@ async function renderWorkflowsList() { const container = document.getElementById
 // EXPOSITIONS GLOBALES
 // ═══════════════════════════════════════════════════════════════════════
 
-Object.assign(window, {
-  // Shared
-  renderShared, switchSharedTab, filterSharedView, clearSharedFilters,
-  revokeShare, revokeReceivedShare, extendShare, renewShare, deleteShareRecord, purgeExpiredShares,
-  toggleBulkSelect, bulkRevokeSelected, bulkExtendSelected, clearBulkSelection,
-  createPublicLink, revokePublicLink, deletePublicLink, extendPublicLink,
-  copyPublicLink, copyQsLink, shareViaEmail, loadShareActivity,
-  openQuickShareModal, closeQuickShareModal, switchQuickShareTab, executeQuickShare,
-  addShareRecipient, handleShareEmailKeydown, suggestShareRecipients, selectQsSuggestion,
-  toggleQsLinkPwd, toggleQsLinkMaxViews,
-  openShareDetailModal, closeShareDetailModal,
-  shareDocument, generatePublicLink, copyShareLink, refreshShares,
-  // Workflows
-  renderWorkflows, openCreateWorkflowModal, closeWorkflowModal, createWorkflow,
-  actOnWorkflow, addWfComment, openWfDetail, closeWfDetail, filterWorkflows,
-  searchWorkflows, setWfView, closeWfDetailModal, switchWfView
-});
+if (typeof renderShared !== 'undefined') window.renderShared = renderShared;
+if (typeof switchSharedTab !== 'undefined') window.switchSharedTab = switchSharedTab;
+if (typeof filterSharedView !== 'undefined') window.filterSharedView = filterSharedView;
+if (typeof clearSharedFilters !== 'undefined') window.clearSharedFilters = clearSharedFilters;
+if (typeof revokeShare !== 'undefined') window.revokeShare = revokeShare;
+if (typeof revokeReceivedShare !== 'undefined') window.revokeReceivedShare = revokeReceivedShare;
+if (typeof extendShare !== 'undefined') window.extendShare = extendShare;
+if (typeof renewShare !== 'undefined') window.renewShare = renewShare;
+if (typeof deleteShareRecord !== 'undefined') window.deleteShareRecord = deleteShareRecord;
+if (typeof purgeExpiredShares !== 'undefined') window.purgeExpiredShares = purgeExpiredShares;
+if (typeof toggleBulkSelect !== 'undefined') window.toggleBulkSelect = toggleBulkSelect;
+if (typeof bulkRevokeSelected !== 'undefined') window.bulkRevokeSelected = bulkRevokeSelected;
+if (typeof bulkExtendSelected !== 'undefined') window.bulkExtendSelected = bulkExtendSelected;
+if (typeof clearBulkSelection !== 'undefined') window.clearBulkSelection = clearBulkSelection;
+if (typeof createPublicLink !== 'undefined') window.createPublicLink = createPublicLink;
+if (typeof revokePublicLink !== 'undefined') window.revokePublicLink = revokePublicLink;
+if (typeof deletePublicLink !== 'undefined') window.deletePublicLink = deletePublicLink;
+if (typeof extendPublicLink !== 'undefined') window.extendPublicLink = extendPublicLink;
+if (typeof copyPublicLink !== 'undefined') window.copyPublicLink = copyPublicLink;
+if (typeof copyQsLink !== 'undefined') window.copyQsLink = copyQsLink;
+if (typeof shareViaEmail !== 'undefined') window.shareViaEmail = shareViaEmail;
+if (typeof loadShareActivity !== 'undefined') window.loadShareActivity = loadShareActivity;
+if (typeof openQuickShareModal !== 'undefined') window.openQuickShareModal = openQuickShareModal;
+if (typeof closeQuickShareModal !== 'undefined') window.closeQuickShareModal = closeQuickShareModal;
+if (typeof switchQuickShareTab !== 'undefined') window.switchQuickShareTab = switchQuickShareTab;
+if (typeof executeQuickShare !== 'undefined') window.executeQuickShare = executeQuickShare;
+if (typeof addShareRecipient !== 'undefined') window.addShareRecipient = addShareRecipient;
+if (typeof handleShareEmailKeydown !== 'undefined') window.handleShareEmailKeydown = handleShareEmailKeydown;
+if (typeof suggestShareRecipients !== 'undefined') window.suggestShareRecipients = suggestShareRecipients;
+if (typeof selectQsSuggestion !== 'undefined') window.selectQsSuggestion = selectQsSuggestion;
+if (typeof toggleQsLinkPwd !== 'undefined') window.toggleQsLinkPwd = toggleQsLinkPwd;
+if (typeof toggleQsLinkMaxViews !== 'undefined') window.toggleQsLinkMaxViews = toggleQsLinkMaxViews;
+if (typeof openShareDetailModal !== 'undefined') window.openShareDetailModal = openShareDetailModal;
+if (typeof closeShareDetailModal !== 'undefined') window.closeShareDetailModal = closeShareDetailModal;
+if (typeof shareDocument !== 'undefined') window.shareDocument = shareDocument;
+if (typeof generatePublicLink !== 'undefined') window.generatePublicLink = generatePublicLink;
+if (typeof copyShareLink !== 'undefined') window.copyShareLink = copyShareLink;
+if (typeof refreshShares !== 'undefined') window.refreshShares = refreshShares;
+if (typeof renderWorkflows !== 'undefined') window.renderWorkflows = renderWorkflows;
+if (typeof openCreateWorkflowModal !== 'undefined') window.openCreateWorkflowModal = openCreateWorkflowModal;
+if (typeof closeWorkflowModal !== 'undefined') window.closeWorkflowModal = closeWorkflowModal;
+if (typeof createWorkflow !== 'undefined') window.createWorkflow = createWorkflow;
+if (typeof actOnWorkflow !== 'undefined') window.actOnWorkflow = actOnWorkflow;
+if (typeof addWfComment !== 'undefined') window.addWfComment = addWfComment;
+if (typeof openWfDetail !== 'undefined') window.openWfDetail = openWfDetail;
+if (typeof closeWfDetail !== 'undefined') window.closeWfDetail = closeWfDetail;
+if (typeof filterWorkflows !== 'undefined') window.filterWorkflows = filterWorkflows;
+if (typeof searchWorkflows !== 'undefined') window.searchWorkflows = searchWorkflows;
+if (typeof setWfView !== 'undefined') window.setWfView = setWfView;
+if (typeof closeWfDetailModal !== 'undefined') window.closeWfDetailModal = closeWfDetailModal;
+if (typeof switchWfView !== 'undefined') window.switchWfView = switchWfView;
