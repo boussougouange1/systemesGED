@@ -379,3 +379,29 @@ document.addEventListener('DOMContentLoaded', function () {
   const el = document.getElementById('apiBaseUrl');
   if (el && typeof CONFIG !== 'undefined' && CONFIG.supabaseUrl) el.textContent = CONFIG.supabaseUrl.replace(/\/$/, '') + '/rest/v1';
 });
+
+// ─── 16. CORRECTIF CRITIQUE : Supabase builder .catch() ──────────────────
+// Le code appelle partout `await G.supabase.from(..).update(..).catch(()=>{})`.
+// Les requêtes postgrest-js n'ont pas de méthode .catch() → TypeError et la requête
+// n'était JAMAIS envoyée (révocation de partage, sauvegardes, signatures, règles...).
+// On ajoute catch()/finally() sur le prototype des requêtes à la création du client.
+(function () {
+  function patchBuilder(client) {
+    try {
+      let o = client.from('_ged_probe').select();
+      while (o && !Object.prototype.hasOwnProperty.call(o, 'then')) o = Object.getPrototypeOf(o);
+      if (!o) return false;
+      if (typeof o.catch !== 'function')   o.catch   = function (onRejected) { return this.then(undefined, onRejected); };
+      if (typeof o.finally !== 'function') o.finally = function (fn) { return this.then(v => { fn && fn(); return v; }, e => { fn && fn(); throw e; }); };
+      return true;
+    } catch (e) { return false; }
+  }
+  window._patchPostgrestCatch = patchBuilder;
+  const sb = window.supabase;
+  if (sb && typeof sb.createClient === 'function' && !sb.__gedCatchPatched) {
+    const orig = sb.createClient.bind(sb);
+    sb.createClient = function () { const c = orig.apply(null, arguments); patchBuilder(c); return c; };
+    sb.__gedCatchPatched = true;
+  }
+  if (window.G && G.supabase) patchBuilder(G.supabase);
+})();
