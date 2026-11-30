@@ -377,5 +377,5 @@ Object.assign(window, { checkDangerConfirm, openEditUserModal, saveEditUser, onC
 // ─── 15. URL de base de l'API : toujours celle du projet réellement utilisé ───
 document.addEventListener('DOMContentLoaded', function () {
   const el = document.getElementById('apiBaseUrl');
-  if (el && window.CONFIG && CONFIG.supabaseUrl) el.textContent = CONFIG.supabaseUrl.replace(/\/$/, '') + '/rest/v1';
+  if (el && typeof CONFIG !== 'undefined' && CONFIG.supabaseUrl) el.textContent = CONFIG.supabaseUrl.replace(/\/$/, '') + '/rest/v1';
 });
