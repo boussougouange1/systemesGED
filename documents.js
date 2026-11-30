@@ -592,7 +592,7 @@ async function uploadDocument() {
 
   // Vérifier l'espace
   const used = G.documents.reduce((sum, d) => sum + (d.size || 0), 0);
-  const limit = CONFIG.plans[G.currentUser.plan].storage;
+  const limit = ((CONFIG.plans && CONFIG.plans[G.currentUser?.plan]) || CONFIG.plans?.free || { storage: 1073741824 }).storage;
   const newTotalSize = G.selectedFiles.reduce((sum, f) => sum + f.size, 0);
   if (used + newTotalSize > limit) {
     showToast(`Espace insuffisant. Libre : ${formatBytes(limit - used)}`, 'error');
@@ -1201,6 +1201,12 @@ async function loadShareHistory(docId = null) {
 function openRichEditor(docId) {
   const doc = G.documents.find(d => d.id === docId);
   if (!doc) return;
+  // Word / Excel -> éditeur Office embarqué (editor.js)
+  const _ext = (doc.name || '').split('.').pop().toLowerCase();
+  if (['doc','docx','xls','xlsx'].includes(_ext) && typeof window.openDocumentEditor === 'function') {
+    window.openDocumentEditor(docId);
+    return;
+  }
   G.currentDocId = docId;   // important pour la sauvegarde
   const modal = document.getElementById('richEditorModal');
   if (!modal) return;
@@ -1298,58 +1304,58 @@ function exportDocumentsCsv() {
 // EXPOSITIONS GLOBALES
 // ═══════════════════════════════════════════════════════════════════════
 
-window.openUploadModal          = openUploadModal;
-window.closeUploadModal         = closeUploadModal;
-window.handleDragOver           = handleDragOver;
-window.handleDragLeave          = handleDragLeave;
-window.handleDrop               = handleDrop;
-window.handleDocDrop            = handleDocDrop;
-window.handleFileSelect         = handleFileSelect;
-window.handleFilePickerSelect   = handleFilePickerSelect;
-window.addFilesToSelection      = addFilesToSelection;
-window.removeFileFromSelection  = removeFileFromSelection;
-window.addUploadTag             = addUploadTag;
-window.removeUploadTag          = removeUploadTag;
-window.uploadDocument           = uploadDocument;
-window.setDocScope              = setDocScope;
-window.downloadDocument         = downloadDocument;
-window.downloadCurrentDocument  = downloadCurrentDocument;
-window.shareCurrentDocument     = shareCurrentDocument;
-window.deleteDocument           = deleteDocument;
-window.openPreviewModal         = openPreviewModal;
-window.closePreviewModal        = closePreviewModal;
-window.openShareModal           = openShareModal;
-window.closeShareModal          = closeShareModal;
-window.switchShareTab           = switchShareTab;
-window.shareDocument            = shareDocument;
-window.loadShareHistory         = loadShareHistory;
-window.renderDocuments          = renderDocuments;
-window.filterDocuments          = filterDocuments;
-window.switchDocsTab            = switchDocsTab;
-window.toggleViewMode           = toggleViewMode;
-window.applyFilters             = applyFilters;
-window.clearFilters             = clearFilters;
-window.filterByType             = filterByType;
-window.filterByTag              = filterByTag;
-window.clearTagFilter           = clearTagFilter;
-window.loadDeletedDocs          = loadDeletedDocs;
-window.restoreDocument          = restoreDocument;
-window.generatePublicLink       = generatePublicLink;
-window.copyShareLink            = copyShareLink;
-window.scanAllDocuments         = scanAllDocuments;
-window.exportAuditLog           = exportAuditLog;
-window.exportAllData            = exportAllData;
-window.exportDocumentsCsv       = exportDocumentsCsv;
-window.openMoveModal            = openMoveModal;
-window.closeMoveModal           = closeMoveModal;
-window.confirmMoveDocument      = confirmMoveDocument;
-window.openCollabModal          = openCollabModal;
-window.closeCollabModal         = closeCollabModal;
-window.inviteCollaborator       = inviteCollaborator;
-window.handleDocDragStart       = handleDocDragStart;
-window.showDocContextMenu       = showDocContextMenu;
-window.changeDocScope           = changeDocScope;
-window.openRichEditor           = openRichEditor;
-window.closeRichEditor          = closeRichEditor;
-window._onRichEditorInput       = _onRichEditorInput;
-window._saveRichContent         = _saveRichContent;
+if (typeof openUploadModal !== 'undefined') window.openUploadModal = openUploadModal;
+if (typeof closeUploadModal !== 'undefined') window.closeUploadModal = closeUploadModal;
+if (typeof handleDragOver !== 'undefined') window.handleDragOver = handleDragOver;
+if (typeof handleDragLeave !== 'undefined') window.handleDragLeave = handleDragLeave;
+if (typeof handleDrop !== 'undefined') window.handleDrop = handleDrop;
+if (typeof handleDocDrop !== 'undefined') window.handleDocDrop = handleDocDrop;
+if (typeof handleFileSelect !== 'undefined') window.handleFileSelect = handleFileSelect;
+if (typeof handleFilePickerSelect !== 'undefined') window.handleFilePickerSelect = handleFilePickerSelect;
+if (typeof addFilesToSelection !== 'undefined') window.addFilesToSelection = addFilesToSelection;
+if (typeof removeFileFromSelection !== 'undefined') window.removeFileFromSelection = removeFileFromSelection;
+if (typeof addUploadTag !== 'undefined') window.addUploadTag = addUploadTag;
+if (typeof removeUploadTag !== 'undefined') window.removeUploadTag = removeUploadTag;
+if (typeof uploadDocument !== 'undefined') window.uploadDocument = uploadDocument;
+if (typeof setDocScope !== 'undefined') window.setDocScope = setDocScope;
+if (typeof downloadDocument !== 'undefined') window.downloadDocument = downloadDocument;
+if (typeof downloadCurrentDocument !== 'undefined') window.downloadCurrentDocument = downloadCurrentDocument;
+if (typeof shareCurrentDocument !== 'undefined') window.shareCurrentDocument = shareCurrentDocument;
+if (typeof deleteDocument !== 'undefined') window.deleteDocument = deleteDocument;
+if (typeof openPreviewModal !== 'undefined') window.openPreviewModal = openPreviewModal;
+if (typeof closePreviewModal !== 'undefined') window.closePreviewModal = closePreviewModal;
+if (typeof openShareModal !== 'undefined') window.openShareModal = openShareModal;
+if (typeof closeShareModal !== 'undefined') window.closeShareModal = closeShareModal;
+if (typeof switchShareTab !== 'undefined') window.switchShareTab = switchShareTab;
+if (typeof shareDocument !== 'undefined') window.shareDocument = shareDocument;
+if (typeof loadShareHistory !== 'undefined') window.loadShareHistory = loadShareHistory;
+if (typeof renderDocuments !== 'undefined') window.renderDocuments = renderDocuments;
+if (typeof filterDocuments !== 'undefined') window.filterDocuments = filterDocuments;
+if (typeof switchDocsTab !== 'undefined') window.switchDocsTab = switchDocsTab;
+if (typeof toggleViewMode !== 'undefined') window.toggleViewMode = toggleViewMode;
+if (typeof applyFilters !== 'undefined') window.applyFilters = applyFilters;
+if (typeof clearFilters !== 'undefined') window.clearFilters = clearFilters;
+if (typeof filterByType !== 'undefined') window.filterByType = filterByType;
+if (typeof filterByTag !== 'undefined') window.filterByTag = filterByTag;
+if (typeof clearTagFilter !== 'undefined') window.clearTagFilter = clearTagFilter;
+if (typeof loadDeletedDocs !== 'undefined') window.loadDeletedDocs = loadDeletedDocs;
+if (typeof restoreDocument !== 'undefined') window.restoreDocument = restoreDocument;
+if (typeof generatePublicLink !== 'undefined') window.generatePublicLink = generatePublicLink;
+if (typeof copyShareLink !== 'undefined') window.copyShareLink = copyShareLink;
+if (typeof scanAllDocuments !== 'undefined') window.scanAllDocuments = scanAllDocuments;
+if (typeof exportAuditLog !== 'undefined') window.exportAuditLog = exportAuditLog;
+if (typeof exportAllData !== 'undefined') window.exportAllData = exportAllData;
+if (typeof exportDocumentsCsv !== 'undefined') window.exportDocumentsCsv = exportDocumentsCsv;
+if (typeof openMoveModal !== 'undefined') window.openMoveModal = openMoveModal;
+if (typeof closeMoveModal !== 'undefined') window.closeMoveModal = closeMoveModal;
+if (typeof confirmMoveDocument !== 'undefined') window.confirmMoveDocument = confirmMoveDocument;
+if (typeof openCollabModal !== 'undefined') window.openCollabModal = openCollabModal;
+if (typeof closeCollabModal !== 'undefined') window.closeCollabModal = closeCollabModal;
+if (typeof inviteCollaborator !== 'undefined') window.inviteCollaborator = inviteCollaborator;
+if (typeof handleDocDragStart !== 'undefined') window.handleDocDragStart = handleDocDragStart;
+if (typeof showDocContextMenu !== 'undefined') window.showDocContextMenu = showDocContextMenu;
+if (typeof changeDocScope !== 'undefined') window.changeDocScope = changeDocScope;
+if (typeof openRichEditor !== 'undefined') window.openRichEditor = openRichEditor;
+if (typeof closeRichEditor !== 'undefined') window.closeRichEditor = closeRichEditor;
+if (typeof _onRichEditorInput !== 'undefined') window._onRichEditorInput = _onRichEditorInput;
+if (typeof _saveRichContent !== 'undefined') window._saveRichContent = _saveRichContent;
