@@ -524,7 +524,10 @@ function showToast(message, type = 'info', duration = 4000) {
   const toast = document.createElement('div');
   toast.className = 'toast';
   toast.style.cssText = `background:${s.bg};border-color:${s.border};`;
-  toast.innerHTML = `<i class="fas ${s.icon}"></i><span>${escapeHtml(String(message))}</span>`;
+  // Certains appels passent une icône <i class="fas ..."> dans le message : on la retire (le toast a déjà la sienne),
+  // le reste du texte reste échappé (anti-XSS : noms de fichiers, emails...).
+  const cleanMsg = String(message).replace(/<i\s+class="fas[^"]*"[^>]*>\s*<\/i>/g, '').trim();
+  toast.innerHTML = `<i class="fas ${s.icon}"></i><span>${escapeHtml(cleanMsg)}</span>`;
   container.appendChild(toast);
 
   setTimeout(() => {
