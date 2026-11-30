@@ -199,6 +199,7 @@ function _buildEditorModal(doc) {
         <select class="ql-color"></select>
         <select class="ql-background"></select>
       </span>
+      <button type="button" onclick="editorInsertTable()" title="Insérer un tableau" style="font-size:13px;color:#94a3b8;width:28px;"><i class="fas fa-table"></i></button>
       <button class="ql-link"></button>
       <button class="ql-image"></button>
       <button class="ql-clean"></button>
@@ -316,12 +317,13 @@ function _loadLibraries(type) {
   return new Promise(resolve => {
     const libs = type === 'word'
       ? [
-          { tag:'link',   href:'https://cdn.quilljs.com/1.3.7/quill.snow.css' },
-          { tag:'script', src:'https://cdn.quilljs.com/1.3.7/quill.min.js',               check:'Quill'   },
-          { tag:'script', src:'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js', check:'mammoth' }
+          { tag:'link',   href:'https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css' },
+          { tag:'script', src:'https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js',               check:'Quill'   },
+          { tag:'script', src:'https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js', check:'mammoth' },
+          { tag:'script', src:'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', check:'docx' }
         ]
       : [
-          { tag:'script', src:'https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js', check:'XLSX' }
+          { tag:'script', src:'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', check:'XLSX' }
         ];
 
     const scripts = libs.filter(l => l.tag === 'script');
@@ -388,6 +390,7 @@ async function _initWordEditor(arrayBuffer, doc) {
     theme: 'snow',
     modules: {
       toolbar: '#editorToolbar',
+      table: true,                       // Quill 2 : tableaux Word conservés
       history: { delay: 500, maxStack: 200, userOnly: true }
     },
     placeholder: 'Commencez à rédiger…'
@@ -410,7 +413,9 @@ async function _initWordEditor(arrayBuffer, doc) {
   }
 
   if (html) {
-    const delta = _editor.quill.clipboard.convert(html);
+    let delta;
+    try { delta = _editor.quill.clipboard.convert({ html }); }       // Quill 2
+    catch (e) { delta = _editor.quill.clipboard.convert(html); }      // Quill 1 (repli)
     _editor.quill.setContents(delta, 'silent');
   }
 
@@ -448,6 +453,14 @@ function _renderExcelSheetTabs() {
   `).join('');
 }
 
+function editorInsertTable() {
+  const q = _editor.quill;
+  if (!q) return;
+  const tbl = q.getModule && q.getModule('table');
+  if (tbl && tbl.insertTable) { q.focus(); tbl.insertTable(3, 3); _markDirty(); }
+  else showToast('Tableaux non pris en charge par cette version de l\'éditeur', 'warning');
+}
+
 function editorSwitchSheet(idx) {
   _saveCurrentExcelSheetToWorkbook();
   _editor.activeSheet = idx;
@@ -476,7 +489,7 @@ function _renderExcelSheet(sheetIdx) {
     for (let c = 0; c <= maxCol; c++) {
       const addr = window.XLSX.utils.encode_cell({ r, c });
       const cell = sheet ? sheet[addr] : null;
-      const val  = cell && cell.v !== undefined ? String(cell.v) : '';
+      const val  = cell ? (cell.f ? '=' + cell.f : (cell.w !== undefined && cell.t === 'd' ? cell.w : (cell.v !== undefined ? String(cell.v) : ''))) : '';
       const safe = val.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       html += `<td><input class="excel-cell"
         data-row="${r}" data-col="${c}" data-sheet="${sheetIdx}"
@@ -524,25 +537,42 @@ function _onExcelCellFocus(input) {
   }
 }
 
+// Conversion stricte : seul un vrai nombre devient numérique ("0042", "2024-01-05", "12abc" restent du texte)
+function _parseExcelInput(v) {
+  // v:0 = valeur provisoire (SheetJS supprime les formules sans valeur) ; Excel recalcule à l'ouverture
+  if (v.startsWith('=') && v.length > 1) return { t:'n', f: v.slice(1), v: 0 };
+  if (/^-?(\d+|\d*\.\d+)$/.test(v) && !/^-?0\d/.test(v)) return { t:'n', v: Number(v) };
+  if (/^(true|false)$/i.test(v)) return { t:'b', v: v.toLowerCase() === 'true' };
+  return { t:'s', v };
+}
+
+// Met à jour la feuille EXISTANTE cellule par cellule : conserve largeurs, fusions, styles, formules inchangées
 function _saveCurrentExcelSheetToWorkbook() {
   if (!_editor.workbook || !window.XLSX) return;
   const sheetName = _editor.workbook.SheetNames[_editor.activeSheet];
   const inputs    = document.querySelectorAll('#excelTableWrapper .excel-cell');
   if (!inputs.length) return;
-  const sheetData = {}; let maxR = 0, maxC = 0;
+  const sheet = _editor.workbook.Sheets[sheetName] || (_editor.workbook.Sheets[sheetName] = {});
+  const range = sheet['!ref'] ? window.XLSX.utils.decode_range(sheet['!ref']) : { s:{r:0,c:0}, e:{r:0,c:0} };
+  let maxR = range.e.r, maxC = range.e.c;
+
   inputs.forEach(inp => {
     const r = +inp.dataset.row, c = +inp.dataset.col;
+    const addr = window.XLSX.utils.encode_cell({ r, c });
     const v = inp.value;
-    if (v !== '') {
-      const addr = window.XLSX.utils.encode_cell({ r, c });
-      const n    = parseFloat(v);
-      sheetData[addr] = isNaN(n) ? { t:'s', v } : { t:'n', v: n };
-      if (r > maxR) maxR = r;
-      if (c > maxC) maxC = c;
-    }
+    const cell = sheet[addr];
+    const current = cell ? (cell.f ? '=' + cell.f : (cell.v !== undefined ? String(cell.v) : '')) : '';
+    if (v === current) return;                       // inchangée -> on ne touche pas
+    if (v === '') { delete sheet[addr]; return; }
+    const parsed = _parseExcelInput(v);
+    sheet[addr] = cell ? Object.assign({}, cell, { f: undefined, v: undefined, w: undefined }, parsed) : parsed;
+    if (parsed.f === undefined) delete sheet[addr].f;
+    if (parsed.v === undefined) delete sheet[addr].v;
+    delete sheet[addr].w;
+    if (r > maxR) maxR = r;
+    if (c > maxC) maxC = c;
   });
-  sheetData['!ref'] = window.XLSX.utils.encode_range({ s:{r:0,c:0}, e:{r:maxR,c:maxC} });
-  _editor.workbook.Sheets[sheetName] = sheetData;
+  sheet['!ref'] = window.XLSX.utils.encode_range({ s:{r:0,c:0}, e:{r:maxR,c:maxC} });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -625,22 +655,23 @@ async function _exportWordBlob(doc) {
   if (!_editor.quill) return null;
   const html = _editor.quill.root.innerHTML;
 
-  // Sauvegarder également le HTML dans le champ content (lecture rapide sans re-conversion)
+  // Copie HTML dans documents.content (recherche plein texte / lecture rapide)
   try {
-    await G.supabase.from('documents')
-      .update({ content: html })
-      .eq('id', _editor.docId);
+    await G.supabase.from('documents').update({ content: html }).eq('id', _editor.docId);
   } catch (e) { console.warn('content save:', e); }
 
-  // Retourner le blob (HTML encodé dans un conteneur .docx MIME)
-  // Note : pour une vraie génération .docx native, intégrer docx.js ou pizzip.
-  // Cette implémentation garantit la compatibilité de lecture avec le champ content.
-  return new Blob([new TextEncoder().encode(html)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  if (!window.GEDDocx || !window.docx) {
+    throw new Error('Librairie docx non chargée : sauvegarde annulée pour ne pas corrompre le fichier');
+  }
+  // VRAI fichier .docx (OOXML) : s'ouvre dans Word, LibreOffice, Google Docs
+  return await window.GEDDocx.htmlToDocxBlob(html);
 }
 
 function _exportExcelBlob() {
   if (!_editor.workbook || !window.XLSX) return null;
   _saveCurrentExcelSheetToWorkbook();
+  _editor.workbook.Workbook = _editor.workbook.Workbook || {};
+  _editor.workbook.Workbook.CalcPr = Object.assign({}, _editor.workbook.Workbook.CalcPr, { fullCalcOnLoad: true });
   const wbout = window.XLSX.write(_editor.workbook, { bookType:'xlsx', type:'array' });
   return new Blob([wbout], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
@@ -1099,17 +1130,17 @@ function buildEditButton(doc) {
 // EXPOSITIONS GLOBALES
 // ─────────────────────────────────────────────────────────────────────────────
 
-Object.assign(window, {
-  openDocumentEditor,
-  closeDocumentEditor,
-  editorSaveNow,
-  editorToggleScope,
-  editorOpenInvitePanel,
-  editorCloseInvitePanel,
-  editorSendInvite,
-  editorRevokeCollaborator,
-  editorSwitchSheet,
-  buildEditButton,
-  _onExcelCellChange,
-  _onExcelCellFocus
-});
+if (typeof openDocumentEditor !== 'undefined') window.openDocumentEditor = openDocumentEditor;
+if (typeof closeDocumentEditor !== 'undefined') window.closeDocumentEditor = closeDocumentEditor;
+if (typeof editorSaveNow !== 'undefined') window.editorSaveNow = editorSaveNow;
+if (typeof editorToggleScope !== 'undefined') window.editorToggleScope = editorToggleScope;
+if (typeof editorOpenInvitePanel !== 'undefined') window.editorOpenInvitePanel = editorOpenInvitePanel;
+if (typeof editorCloseInvitePanel !== 'undefined') window.editorCloseInvitePanel = editorCloseInvitePanel;
+if (typeof editorSendInvite !== 'undefined') window.editorSendInvite = editorSendInvite;
+if (typeof editorRevokeCollaborator !== 'undefined') window.editorRevokeCollaborator = editorRevokeCollaborator;
+if (typeof editorSwitchSheet !== 'undefined') window.editorSwitchSheet = editorSwitchSheet;
+if (typeof buildEditButton !== 'undefined') window.buildEditButton = buildEditButton;
+if (typeof _onExcelCellChange !== 'undefined') window._onExcelCellChange = _onExcelCellChange;
+if (typeof _onExcelCellFocus !== 'undefined') window._onExcelCellFocus = _onExcelCellFocus;
+
+if (typeof editorInsertTable !== 'undefined') window.editorInsertTable = editorInsertTable;
