@@ -1351,8 +1351,9 @@ function closeRequestSignatureModal() {
 }
 
 async function requestSignature() {
-  const email = document.getElementById('signerEmailInput')?.value.trim();
-  const msg   = document.getElementById('signerMsgInput')?.value.trim() || '';
+  // Deux modales existent (dynamique : signerEmailInput / statique : reqSigUserEmail) : on lit celle qui est renseignée
+  const email = (document.getElementById('signerEmailInput')?.value || document.getElementById('reqSigUserEmail')?.value || '').trim();
+  const msg   = (document.getElementById('signerMsgInput')?.value || document.getElementById('reqSigMessage')?.value || '').trim();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('Email invalide', 'warning'); return; }
   if (!G.currentDocId) { showToast('Sélectionnez d\'abord un document', 'warning'); return; }
   const sigRequest = {
@@ -1376,6 +1377,9 @@ async function requestSignature() {
 async function renderAI() {
   const container = document.getElementById('aiDocsList');
   if (!container) return;
+  if (!document.getElementById('aiAnalysisResult')) {    // zone d'affichage du résultat (absente du HTML)
+    container.insertAdjacentHTML('beforebegin', '<div id="aiAnalysisStatus" class="text-xs text-blue-300/60 mb-2"></div><div id="aiAnalysisResult" class="mb-4"></div>');
+  }
   try {
     if (G.supabase && G.currentUser?.companyId) {
       const { data } = await G.supabase.from('documents').select('*').eq('company_id', G.currentUser.companyId).eq('is_deleted', false).order('updated_at', { ascending: false }).limit(20);
@@ -1577,13 +1581,19 @@ function openWfRuleModal() {
 
 function closeWfRuleModal() { document.getElementById('wfRuleModal')?.classList.add('hidden'); }
 
-async function createWfRule() {
-  const name    = document.getElementById('ruleName')?.value.trim();
-  const trigger = document.getElementById('ruleTrigger')?.value;
-  const action  = document.getElementById('ruleAction')?.value;
+async function createWfRule(e) {
+  if (e && e.preventDefault) e.preventDefault();   // formulaire HTML : empêche le rechargement de la page
+  const name    = (document.getElementById('wfRuleName')    || document.getElementById('ruleName'))?.value.trim();
+  const trigger = (document.getElementById('wfRuleTrigger') || document.getElementById('ruleTrigger'))?.value;
+  const action  = (document.getElementById('wfRuleAction')  || document.getElementById('ruleAction'))?.value;
   if (!name) { showToast('Nommez la règle', 'warning'); return; }
   const rule = { id: generateId(), name, trigger, action, active: true, company_id: G.currentUser.companyId, created_at: new Date().toISOString() };
-  try { if (G.supabase) await G.supabase.from('automation_rules').insert(rule).catch(() => {}); } catch (_) {}
+  try {
+    if (G.supabase) {
+      const { error } = await G.supabase.from('automation_rules').insert(rule);
+      if (error) console.warn('automation_rules.insert:', error.message);
+    }
+  } catch (err) { console.warn('automation_rules.insert:', err); }
   G.automationRules = G.automationRules || []; G.automationRules.unshift(rule);
   closeWfRuleModal();
   renderAutomation();
@@ -1869,13 +1879,14 @@ function openRoleModal(roleKey) {
   const modal = document.getElementById('roleModal');
   if (!modal) return;
   _rbac.editingRole = roleKey;
-  const role = G.roles[roleKey];
+  const isNew = !roleKey;                       // bouton « Nouveau rôle » : roleKey = ''
+  const role  = isNew ? { name: '', perms: ['read'] } : G.roles[roleKey];
   if (!role) return;
   const titleEl = document.getElementById('roleModalTitle');
   const keyEl   = document.getElementById('roleModalKey');
   const nameEl  = document.getElementById('roleModalName');
-  if (titleEl) titleEl.textContent = `Modifier le rôle : ${role.name}`;
-  if (keyEl)   keyEl.value   = roleKey;
+  if (titleEl) titleEl.textContent = isNew ? 'Nouveau rôle' : `Modifier le rôle : ${role.name}`;
+  if (keyEl)   keyEl.value   = roleKey || '';
   if (nameEl)  nameEl.value  = role.name;
   const allPerms = ['read', 'write', 'delete', 'users', 'logs', 'api', 'billing', 'signatures', 'validate_users'];
   allPerms.forEach(perm => { const cb = document.getElementById(`perm_${perm}`); if (cb) cb.checked = role.perms.includes(perm); });
@@ -2043,20 +2054,28 @@ async function runFTSearch() {
 }
 
 async function saveRole() {
-  const roleKey  = document.getElementById('roleModalKey')?.value;
+  let roleKey    = document.getElementById('roleModalKey')?.value;
   const roleName = document.getElementById('roleModalName')?.value?.trim();
-  if (!roleKey || !roleName) { showToast('Nom de rôle requis', 'warning'); return; }
+  if (!roleName) { showToast('Nom de rôle requis', 'warning'); return; }
+  const isNewRole = !roleKey;
+  if (isNewRole) {                               // nouveau rôle : clé dérivée du nom
+    roleKey = roleName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'role';
+    if (G.roles[roleKey]) { showToast('Un rôle avec ce nom existe déjà', 'warning'); return; }
+  }
   const allPerms = ['read', 'write', 'delete', 'users', 'logs', 'api', 'billing', 'signatures', 'validate_users'];
   const perms    = allPerms.filter(p => document.getElementById(`perm_${p}`)?.checked);
   const btn = document.querySelector('#roleModal button[onclick="saveRole()"]');
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner mr-2"></span>Enregistrement…'; }
   try {
     if (G.supabase && G.currentUser?.companyId) {
-      try { await G.supabase.from('company_roles').upsert({ role_key: roleKey, name: roleName, perms: perms, company_id: G.currentUser.companyId, updated_at: new Date().toISOString() }, { onConflict: 'role_key,company_id' }); } catch (_) { console.warn('company_roles upsert failed'); }
+      try {
+        const { error: roleErr } = await G.supabase.from('company_roles').upsert({ role_key: roleKey, name: roleName, perms: perms, company_id: G.currentUser.companyId, updated_at: new Date().toISOString() }, { onConflict: 'role_key,company_id' });
+        if (roleErr) throw roleErr;
+      } catch (e) { console.warn('company_roles upsert failed', e); showToast('Rôle enregistré localement seulement (base : ' + (e.message || 'erreur') + ')', 'warning'); }
     }
     G.roles[roleKey] = { name: roleName, perms };
     await addAuditLog('role_update', 'role', roleKey, `Rôle "${roleName}" mis à jour — permissions : ${perms.join(', ')}`);
-    showToast(`Rôle "${roleName}" mis à jour`, 'success');
+    showToast(isNewRole ? `Rôle "${roleName}" créé` : `Rôle "${roleName}" mis à jour`, 'success');
     closeRoleModal();
     renderRBAC();
     renderRBACV7();
